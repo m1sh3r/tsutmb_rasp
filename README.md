@@ -111,8 +111,7 @@ python -m uvicorn backend.app.main:app --reload
 
 ### 4. Инфраструктура (корень проекта и сервер)
 
-- [ ] Поддержать единый репозиторий на GitHub.
-- [ ] Подготовить `Dockerfile` для бэкенда и фронтенда, `docker-compose.yml` (PostgreSQL, backend, frontend/reverse proxy) и `.env.example`.
+- [x] Подготовить `Dockerfile` для бэкенда и фронтенда, `docker-compose.yml` (PostgreSQL, backend, frontend/reverse proxy) и `.env.example`.
 - [ ] Настроить автоматический запуск парсинга/импорта данных или воспроизводимую команду инициализации БД при развёртывании.
 - [ ] Развернуть сервис на предоставленном сервере.
 - [ ] Зафиксировать адрес развёрнутого сервиса и проверить его доступность с внешних машин для QA и защиты.
