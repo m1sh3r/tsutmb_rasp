@@ -48,6 +48,7 @@ def test_normalize_room_code_ignores_spaces_and_hyphens() -> None:
 
 
 def test_clean_room_raw_text_joins_midword_pdf_wraps() -> None:
+    assert clean_room_raw_text('303 -\nТехнопар\nк -\nМеркури\nй') == '303 - Технопарк - Меркурий'
     assert (
         clean_room_raw_text('Тренажерны\nй зал -\nАтлетико\nЮГ')
         == 'Тренажерный зал - Атлетико ЮГ'

@@ -42,14 +42,19 @@ def clean_room_raw_text(raw_room: str) -> str:
         return ''
     merged = lines[0]
     for next_line in lines[1:]:
-        first_token = next_line.split(' ', 1)[0].rstrip('-–—−.,')
+        parts = next_line.split(' ', 1)
+        first_token = parts[0].rstrip('-–—−.,')
+        rest = parts[1].lstrip() if len(parts) > 1 else ''
+        is_preposition = (
+            first_token in SHORT_RUSSIAN_WORDS and bool(rest) and rest[0].isalpha()
+        )
         is_wrapped_tail = (
             bool(merged)
             and merged[-1].isalpha()
             and bool(first_token)
             and first_token.islower()
             and len(first_token) <= 2
-            and first_token not in SHORT_RUSSIAN_WORDS
+            and not is_preposition
             and not next_line.startswith('-')
         )
         if is_wrapped_tail:
