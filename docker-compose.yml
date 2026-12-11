@@ -15,6 +15,17 @@ services:
       timeout: 5s
       retries: 10
 
+  data-init:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    restart: "no"
+    environment:
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - ./data:/app/data
+    command: ["python", "-m", "backend.parser", "--data-dir", "/app/data"]
+
   backend:
     build:
       context: .
@@ -30,6 +41,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      data-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3).read()"]
       interval: 10s
