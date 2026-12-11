@@ -10,3 +10,6 @@ known-first-party = ["backend"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
+
+[tool.pytest.ini_options]
+addopts = "--basetemp=.pytest_temp"
