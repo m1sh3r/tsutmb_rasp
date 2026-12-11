@@ -1,5 +1,7 @@
 import hashlib
+import logging
 import re
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -21,6 +23,7 @@ GROUP_CODE_PATTERN = re.compile(r'\d{4}\s*/\s*\d{4}')
 FILENAME_GROUP_PATTERN = re.compile(r'(\d{4})[-_](\d{4})')
 
 BytesFetcher = Callable[[str], bytes]
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -41,11 +44,26 @@ class DiscoveredPdfLink:
 
 def default_fetch_bytes(url: str, timeout: float = 30.0) -> bytes:
     request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        data = response.read()
-        if not isinstance(data, bytes):
-            return bytes(data)
-        return data
+    started_at = time.monotonic()
+    logger.info('Загрузка источника: %s', url)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = response.read()
+            content = data if isinstance(data, bytes) else bytes(data)
+        logger.info(
+            'Источник загружен: %s, байт=%d, секунд=%.1f',
+            url,
+            len(content),
+            time.monotonic() - started_at,
+        )
+        return content
+    except Exception:
+        logger.exception(
+            'Ошибка загрузки источника: %s, секунд=%.1f',
+            url,
+            time.monotonic() - started_at,
+        )
+        raise
 
 
 def default_fetch_html(url: str, fetcher: BytesFetcher | None = None) -> str:

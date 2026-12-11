@@ -2,6 +2,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
+
 from backend.parser.pdf_backend import open_pdf
 from backend.parser.pipeline import run_parser_pipeline
 
@@ -15,7 +17,11 @@ def _make_simple_pdf() -> bytes:
     return raw
 
 
-def test_run_parser_pipeline_writes_all_processed_artifacts(tmp_path: Path) -> None:
+def test_run_parser_pipeline_writes_all_processed_artifacts(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level('INFO', logger='backend.parser.pipeline')
     root_url = 'https://example.test/schedule/'
     fite_url = 'https://example.test/schedule/fite/'
     weeks_url = 'https://example.test/weeks/'
@@ -88,6 +94,10 @@ def test_run_parser_pipeline_writes_all_processed_artifacts(tmp_path: Path) -> N
     assert summary.week_discrepancies_count == 1
     assert summary.bell_slots_count == 2
     assert summary.buildings_count == 1
+    assert 'Начат парсинг расписания' in caplog.text
+    assert 'Разбор файла 1/1' in caplog.text
+    assert 'PDF не взят: группа=0401/2005' in caplog.text
+    assert 'Парсинг завершён' in caplog.text
 
     processed = tmp_path / 'data' / 'processed'
     expected_files = (
