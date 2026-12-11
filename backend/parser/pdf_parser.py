@@ -190,13 +190,19 @@ def parse_slot_header(raw_cell: str, bell_slots: list[BellSlot]) -> SlotContext 
 
 
 def _is_banner_or_header_row(row: list[str | None]) -> bool:
-    non_empty = [cell.strip() for cell in row if cell and cell.strip()]
+    non_empty = [' '.join(cell.split()) for cell in row if cell and cell.strip()]
     if not non_empty:
         return False
     joined = ' '.join(non_empty).lower()
     if 'утверждаю' in joined or 'расписание занятий' in joined or 'согласовано' in joined:
         return True
     if 'дни недели' in joined and 'часы' in joined:
+        return True
+    if (
+        len(row) >= 4
+        and (row[1] or '').strip().lower() in ('пара', 'урок')
+        and any('ауд' in cell.lower() for cell in non_empty)
+    ):
         return True
     return False
 
@@ -223,24 +229,51 @@ def _extract_row_segments(
     if not visible:
         return []
 
+    has_bboxes = all(bbox is not None for _, _, bbox in visible)
+    if not has_bboxes:
+        segments_no_bbox: list[RowSegment] = []
+        idx = 0
+        while idx < len(visible):
+            _, content_text, _ = visible[idx]
+            room_text: str | None = None
+            if idx + 1 < len(visible):
+                room_text = visible[idx + 1][1] or None
+                idx += 2
+            else:
+                idx += 1
+            segments_no_bbox.append(
+                RowSegment(content=content_text, room=room_text, subgroup_label=None)
+            )
+        return segments_no_bbox
+
     segments: list[RowSegment] = []
     idx = 0
     while idx < len(visible):
-        _, content_text, bbox = visible[idx]
+        _, text, bbox = visible[idx]
+        assert bbox is not None
+        width = bbox[2] - bbox[0]
+        if width <= 80.0 and idx > 0:
+            idx += 1
+            continue
         seg_room: str | None = None
         if idx + 1 < len(visible):
-            seg_room = visible[idx + 1][1] or None
-            idx += 2
+            next_bbox = visible[idx + 1][2]
+            assert next_bbox is not None
+            next_width = next_bbox[2] - next_bbox[0]
+            if next_width <= 80.0:
+                seg_room = visible[idx + 1][1] or None
+                idx += 2
+            else:
+                idx += 1
         else:
             idx += 1
         subgroup_label: str | None = None
-        if bbox is not None:
-            width_ratio = (bbox[2] - bbox[0]) / zone_width
-            if width_ratio < 0.55:
-                center_x = (bbox[0] + bbox[2]) / 2.0
-                subgroup_label = '1 подгруппа' if center_x < midpoint else '2 подгруппа'
+        width_ratio = width / zone_width
+        if width_ratio < 0.55:
+            center_x = (bbox[0] + bbox[2]) / 2.0
+            subgroup_label = '1 подгруппа' if center_x < midpoint else '2 подгруппа'
         segments.append(
-            RowSegment(content=content_text, room=seg_room, subgroup_label=subgroup_label)
+            RowSegment(content=text, room=seg_room, subgroup_label=subgroup_label)
         )
     return segments
 
@@ -297,7 +330,7 @@ def _is_teacher_continuation_row(
     row: list[str | None],
     segments: list[RowSegment],
 ) -> bool:
-    if (row[0] or '').strip() or (row[1] or '').strip():
+    if (row[1] or '').strip():
         return False
     non_empty = [seg for seg in segments if seg.content]
     if len(non_empty) != 1:
@@ -433,11 +466,23 @@ def parse_schedule_pdf(
                     )
                     segments = _extract_row_segments(row, cell_bboxes, content_x0, table_x1)
 
-                    if row_index == 0 and lessons and _is_teacher_continuation_row(row, segments):
+                    if (
+                        row_index <= 2
+                        and lessons
+                        and _is_teacher_continuation_row(row, segments)
+                    ):
                         cont_text = next(seg.content for seg in segments if seg.content)
                         last_lesson = lessons[-1]
                         if last_lesson.teacher is None:
                             lessons[-1] = last_lesson.model_copy(update={'teacher': cont_text})
+                        day_cell_top = row[0] if len(row) > 0 else None
+                        if day_cell_top and day_cell_top.strip():
+                            parsed_day_top = parse_day_header(day_cell_top)
+                            if parsed_day_top is not None:
+                                flush_timeless_slot()
+                                current_day = parsed_day_top
+                                current_slot = None
+                                slot_subrow_index = 0
                         continue
 
                     day_cell = row[0] if len(row) > 0 else None
