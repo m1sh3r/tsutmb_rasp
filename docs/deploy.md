@@ -7,7 +7,8 @@
 | Сервис Compose | Образ | Назначение | Порт |
 | --- | --- | --- | --- |
 | `db` | `postgres:16-alpine` | PostgreSQL, данные в volume `pgdata` | наружу не открыт |
-| `backend` | `Dockerfile.backend` (`python:3.12-slim`) | FastAPI + Alembic, `GET /health`, каталог `./data` смонтирован в `/app/data` | `127.0.0.1:8000` локально, в проде не публикуется |
+| `data-init` | `Dockerfile.backend` | Однократная подготовка данных перед запуском backend | нет |
+| `backend` | `Dockerfile.backend` (`python:3.12-slim`) | FastAPI, сейчас доступен только `GET /health`; каталог `./data` смонтирован в `/app/data` | `127.0.0.1:8000` локально, в проде не публикуется |
 | `frontend` | `Dockerfile.frontend` (`node:24-alpine` → `nginx:1.27-alpine`) | Собранное React-приложение и reverse proxy из `nginx.conf` | `${FRONTEND_PORT}:80` |
 
 Маршрутизация в `nginx.conf`:
