@@ -24,6 +24,9 @@ from backend.parser.models import (
     WeekInterval,
     WeekParity,
 )
+from backend.parser.pipeline import run_parser_pipeline
+from backend.parser.rooms import matches_room_query, normalize_room_code, resolve_room_info
+from backend.parser.weeks import resolve_week_parity
 
 __all__ = [
     'AddressStatus',
@@ -50,4 +53,9 @@ __all__ = [
     'WeekGridData',
     'WeekInterval',
     'WeekParity',
+    'matches_room_query',
+    'normalize_room_code',
+    'resolve_room_info',
+    'resolve_week_parity',
+    'run_parser_pipeline',
 ]
