@@ -7,6 +7,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-tsutmb_rasp}
       POSTGRES_USER: ${POSTGRES_USER:-tsutmb}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    ports:
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
