@@ -33,3 +33,5 @@ ruff check backend
 mypy backend
 python -m pytest backend/tests
 ```
+
+Тесты API выполняются против PostgreSQL. Для локального запуска задайте `DATABASE_URL` в окружении; в CI база поднимается сервисом `postgres`.
