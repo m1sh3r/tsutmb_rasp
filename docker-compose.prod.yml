@@ -1,6 +1,7 @@
 services:
   db:
     restart: always
+    ports: !reset []
 
   backend:
     restart: always
