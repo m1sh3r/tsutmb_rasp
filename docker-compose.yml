@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-tsutmb}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -25,9 +25,22 @@ services:
     environment:
       TZ: ${TZ:-Europe/Moscow}
       DATABASE_URL: ${DATABASE_URL:-postgresql://tsutmb:change-me@db:5432/tsutmb_rasp}
+      FORCE_REPARSE: ${FORCE_REPARSE:-0}
     volumes:
       - ./data:/app/data
-    command: ["sh", "-c", "python -m backend.parser --data-dir /app/data && python -m backend.loader"]
+    command:
+      - sh
+      - -c
+      - |
+        ready=1
+        for name in source_files groups lessons week_grid bell_schedule buildings qa_report rejected_files; do
+          [ -s "/app/data/processed/$${name}.json" ] || ready=0
+        done
+        if [ "$${FORCE_REPARSE:-0}" != "1" ] && [ "$${ready}" = "1" ]; then
+          python -m backend.loader
+        else
+          python -m backend.parser --data-dir /app/data && python -m backend.loader
+        fi
     depends_on:
       db:
         condition: service_healthy

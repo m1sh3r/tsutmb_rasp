@@ -23,13 +23,29 @@ docs/          архитектура, контракты, тест-план и 
 .env.example   переменные окружения
 ```
 
-## Локальный запуск
+## Быстрый запуск
+
+Нужен Docker с Docker Compose v2.24 и новее.
 
 ```shell
-docker compose up --build
+git clone https://github.com/m1sh3r/tsutmb_rasp.git
+cd tsutmb_rasp
+cp .env.example .env
+docker compose up -d --build
 ```
 
-Сервис `data-init` разбирает сохранённые PDF и загружает подготовленные данные в PostgreSQL; backend стартует после успешной загрузки.
+Сервис открывается по адресу http://localhost:8080, проверка: `curl -fsS http://localhost:8080/health` и `curl -fsS http://localhost:8080/api/groups`.
+
+Сервис `data-init` выполняется перед backend. Если в `data/processed/` уже лежат все подготовленные JSON-файлы, он только загружает их в PostgreSQL без обращения к сайту ТГУ; если файлов нет или задан `FORCE_REPARSE=1`, сначала запускает парсер. Backend стартует после успешной загрузки.
+
+На сервере:
+
+```shell
+cp .env.example .env
+bash scripts/deploy.sh
+```
+
+В `.env` на сервере указываются `FRONTEND_PORT=80` и собственный пароль БД. Подробности, режимы `data-init`, обновление, откат и чек-лист проверки перед защитой — в `/docs/deploy.md`.
 
 Для разработки фронтенда:
 
@@ -63,6 +79,8 @@ python -m uvicorn backend.app.main:app --reload
 - `/AGENTS.md` — правила командной работы и границы модулей.
 - `/docs/architecture.md` — архитектурные решения и поток данных.
 - `/docs/acceptance.md` — сценарии защиты и критерии готовности.
+- `/docs/deploy.md` — запуск, развёртывание на сервере и проверка перед защитой.
+- `/docs/github-workflow.md` — работа с ветками, коммитами и pull request.
 
 ## План действий
 
@@ -115,6 +133,7 @@ python -m uvicorn backend.app.main:app --reload
 
 - [x] Подготовить `Dockerfile` для бэкенда и фронтенда, `docker-compose.yml` (PostgreSQL, backend, frontend/reverse proxy) и `.env.example`.
 - [x] Настроить однократную подготовку данных при запуске через `data-init`; сохранённые источники повторно не скачиваются.
+- [x] Подготовить сценарий развёртывания на сервере `scripts/deploy.sh`, надстройку `docker-compose.prod.yml` и инструкцию `/docs/deploy.md`.
 - [ ] Развернуть сервис на предоставленном сервере.
 - [ ] Зафиксировать адрес развёрнутого сервиса и проверить его доступность с внешних машин для QA и защиты.
 

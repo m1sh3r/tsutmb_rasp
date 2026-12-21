@@ -19,23 +19,21 @@ set +a
 
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
 PORT="${FRONTEND_PORT:-80}"
+BASE_URL="http://127.0.0.1:${PORT}"
 
 mkdir -p data/raw data/processed
 
 "${COMPOSE[@]}" up -d --build --remove-orphans
 
-if [ -f backend/alembic.ini ]; then
-    "${COMPOSE[@]}" exec -T backend alembic -c backend/alembic.ini upgrade head
-fi
-
 for attempt in $(seq 1 30); do
-    if curl -fsS "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
-        echo "Сервис доступен: http://127.0.0.1:${PORT}"
+    if curl -fsS "${BASE_URL}/health" >/dev/null 2>&1 && curl -fsS "${BASE_URL}/api/groups" >/dev/null 2>&1; then
+        echo "Сервис доступен: ${BASE_URL}"
         exit 0
     fi
     sleep 2
 done
 
-echo "Проверка http://127.0.0.1:${PORT}/health не прошла" >&2
+echo "Проверка ${BASE_URL}/health и ${BASE_URL}/api/groups не прошла" >&2
 "${COMPOSE[@]}" ps >&2
+"${COMPOSE[@]}" logs --tail 50 data-init backend >&2
 exit 1
