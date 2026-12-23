@@ -12,7 +12,12 @@ from backend.parser.models import (
     WeekInterval,
 )
 from backend.parser.pdf_backend import open_pdf
-from backend.parser.pdf_parser import parse_day_header, parse_schedule_pdf, parse_slot_header
+from backend.parser.pdf_parser import (
+    _split_multi_entry_appendix,
+    parse_day_header,
+    parse_schedule_pdf,
+    parse_slot_header,
+)
 from backend.parser.qa_report import (
     build_group_summaries,
     build_qa_report,
@@ -311,3 +316,30 @@ def test_parse_schedule_pdf_handles_empty_table_pdf(tmp_path: Path) -> None:
     )
     assert lessons == []
     assert deferred == []
+
+
+def test_parse_day_header_recovers_clipped_appendix_dates() -> None:
+    fri = parse_day_header('Пятница 1.12.2026', reference_date=date(2026, 12, 4))
+    assert fri is not None
+    assert fri.odd_date == date(2026, 12, 11)
+    assert fri.is_single_date is True
+
+    thu = parse_day_header('Четв\n12.11', reference_date=date(2026, 11, 11))
+    assert thu is not None
+    assert thu.odd_date == date(2026, 11, 12)
+    assert thu.is_single_date is True
+
+
+def test_split_multi_entry_appendix_handles_clipped_hyphen_line() -> None:
+    content = (
+        'Китайский язык ИК 11-01 (Лаб. раб.) - Ассистент, Чжан Ю.\n'
+        'Французский язык ИФ 11-01 (Лаб. раб.) - Доцент, к.н., Брыксина И. Е.\n'
+        'Английский язык 3 уровень ИА 13 05 (Лаб раб ) Профессор д н Бортникова Т Г'
+    )
+    rooms = '305 - К5\n412 - К9\n323 К4'
+    entries = _split_multi_entry_appendix(content, rooms)
+    assert len(entries) == 3
+    assert entries[0][1] == '305 - К5'
+    assert entries[1][1] == '412 - К9'
+    assert entries[2][1] == '323 К4'
+

@@ -45,9 +45,12 @@ WEEKDAY_STEMS: tuple[tuple[str, str, int], ...] = (
 )
 
 FULL_DATE_PATTERN = re.compile(r'\b(\d{2}\.\d{2}\.\d{4})\b')
+CLIPPED_DAY_FULL_PATTERN = re.compile(r'\b(\d)\.(\d{2})\.(\d{4})\b')
+CLIPPED_DM_PATTERN = re.compile(r'\b(\d{1,2})\.(\d{2})\b')
 SLOT_NUMBER_PATTERN = re.compile(r'(\d+)\s*(пара|урок)', re.IGNORECASE)
 SLOT_TIME_PATTERN = re.compile(r'(\d{1,2})[.:](\d{2})\s*[-:]\s*(\d{1,2})[.:](\d{2})')
 APPENDIX_LINE_PATTERN = re.compile(r'\([^)]+\)\s*[-–—]')
+PAREN_ENTRY_PATTERN = re.compile(r'\([^)]+\)')
 
 
 @dataclass(frozen=True)
@@ -82,7 +85,52 @@ def _parse_date_str(value: str) -> date | None:
         return None
 
 
-def parse_day_header(raw_cell: str) -> DayContext | None:
+def _safe_date(year: int, month: int, day: int) -> date | None:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _resolve_clipped_single_date(
+    cleaned: str,
+    weekday_index: int,
+    reference_date: date | None,
+) -> date | None:
+    if reference_date is None:
+        return None
+    short_day_match = CLIPPED_DAY_FULL_PATTERN.search(cleaned)
+    if short_day_match:
+        digit = int(short_day_match.group(1))
+        month = int(short_day_match.group(2))
+        year = int(short_day_match.group(3))
+        day_candidates = {digit, 10 + digit, 20 + digit, 30 + digit}
+        day_candidates.update(digit * 10 + tail for tail in range(10))
+        valid: list[date] = []
+        for day_num in sorted(day_candidates):
+            candidate = _safe_date(year, month, day_num)
+            if candidate is None:
+                continue
+            delta = (candidate - reference_date).days
+            if candidate.weekday() + 1 == weekday_index and -7 <= delta <= 21:
+                valid.append(candidate)
+        if valid:
+            return min(valid, key=lambda item: abs((item - reference_date).days))
+    dm_match = CLIPPED_DM_PATTERN.search(cleaned)
+    if dm_match:
+        day_num = int(dm_match.group(1))
+        month = int(dm_match.group(2))
+        for year in (reference_date.year, reference_date.year + 1):
+            candidate = _safe_date(year, month, day_num)
+            if candidate is None:
+                continue
+            delta = (candidate - reference_date).days
+            if candidate.weekday() + 1 == weekday_index and -7 <= delta <= 21:
+                return candidate
+    return None
+
+
+def parse_day_header(raw_cell: str, reference_date: date | None = None) -> DayContext | None:
     cleaned = ' '.join(raw_cell.split())
     if not cleaned:
         return None
@@ -136,6 +184,15 @@ def parse_day_header(raw_cell: str) -> DayContext | None:
             day_of_week=day_name,
             weekday_index=weekday_index,
             odd_date=single_dt,
+            even_date=None,
+            is_single_date=True,
+        )
+    clipped_dt = _resolve_clipped_single_date(cleaned, weekday_index, reference_date)
+    if clipped_dt is not None:
+        return DayContext(
+            day_of_week=day_name,
+            weekday_index=weekday_index,
+            odd_date=clipped_dt,
             even_date=None,
             is_single_date=True,
         )
@@ -285,18 +342,26 @@ def _split_multi_entry_appendix(
     content_lines = [line.strip() for line in content.splitlines() if line.strip()]
     if len(content_lines) <= 1:
         return [(content, room)]
-    if not all(APPENDIX_LINE_PATTERN.search(line) for line in content_lines):
+    appendix_hits = sum(1 for line in content_lines if APPENDIX_LINE_PATTERN.search(line))
+    if appendix_hits < 2 and not all(APPENDIX_LINE_PATTERN.search(line) for line in content_lines):
         return [(content, room)]
+    grouped_entries: list[str] = []
+    for line in content_lines:
+        starts_entry = bool(APPENDIX_LINE_PATTERN.search(line) or PAREN_ENTRY_PATTERN.search(line))
+        if starts_entry or not grouped_entries:
+            grouped_entries.append(line)
+        else:
+            grouped_entries[-1] = f'{grouped_entries[-1]} {line}'
     room_lines = [line.strip() for line in (room or '').splitlines() if line.strip()]
     result: list[tuple[str, str | None]] = []
-    for idx, line in enumerate(content_lines):
+    for idx, entry in enumerate(grouped_entries):
         if idx < len(room_lines):
             matched_room: str | None = room_lines[idx]
         elif len(room_lines) == 1:
             matched_room = room
         else:
             matched_room = None
-        result.append((line, matched_room))
+        result.append((entry, matched_room))
     return result
 
 
@@ -496,6 +561,22 @@ def parse_schedule_pdf(
             if current_day is not None and _same_day_context(current_day, parsed_day):
                 current_day = _merge_day_context(current_day, parsed_day)
                 return
+            if (
+                parsed_day.odd_date is None
+                and parsed_day.even_date is None
+                and current_day is not None
+                and current_day.is_single_date
+                and current_day.odd_date is not None
+            ):
+                delta = (parsed_day.weekday_index - current_day.weekday_index) % 7
+                inferred = current_day.odd_date + timedelta(days=delta or 7)
+                parsed_day = DayContext(
+                    day_of_week=parsed_day.day_of_week,
+                    weekday_index=parsed_day.weekday_index,
+                    odd_date=inferred,
+                    even_date=None,
+                    is_single_date=True,
+                )
             flush_timeless_slot()
             current_day = parsed_day
             current_slot = None
@@ -530,8 +611,13 @@ def parse_schedule_pdf(
                         cont_text = _teacher_continuation_text(segments)
                         if cont_text is not None:
                             day_cell_top = row[0] if len(row) > 0 else None
+                            ref_date_top = (
+                                current_day.odd_date or current_day.even_date
+                                if current_day is not None
+                                else None
+                            )
                             parsed_day_top = (
-                                parse_day_header(day_cell_top)
+                                parse_day_header(day_cell_top, reference_date=ref_date_top)
                                 if day_cell_top and day_cell_top.strip()
                                 else None
                             )
@@ -601,7 +687,12 @@ def parse_schedule_pdf(
                     slot_cell = row[1] if len(row) > 1 else None
                     parsed_day: DayContext | None = None
                     if day_cell and day_cell.strip():
-                        parsed_day = parse_day_header(day_cell)
+                        ref_date = (
+                            current_day.odd_date or current_day.even_date
+                            if current_day is not None
+                            else None
+                        )
+                        parsed_day = parse_day_header(day_cell, reference_date=ref_date)
                         if parsed_day is not None:
                             apply_day_header(parsed_day)
 
