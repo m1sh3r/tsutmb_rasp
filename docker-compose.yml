@@ -26,6 +26,7 @@ services:
       TZ: ${TZ:-Europe/Moscow}
       DATABASE_URL: ${DATABASE_URL:-postgresql://tsutmb:change-me@db:5432/tsutmb_rasp}
       FORCE_REPARSE: ${FORCE_REPARSE:-0}
+      FORCE_DOWNLOAD: ${FORCE_DOWNLOAD:-0}
     volumes:
       - ./data:/app/data
     command:
@@ -36,9 +37,14 @@ services:
         for name in source_files groups lessons week_grid bell_schedule buildings qa_report rejected_files; do
           [ -s "/app/data/processed/$${name}.json" ] || ready=0
         done
-        if [ "$${FORCE_REPARSE:-0}" != "1" ] && [ "$${ready}" = "1" ]; then
+        if [ "$${FORCE_DOWNLOAD:-0}" = "1" ]; then
+          echo "data-init: принудительное скачивание с сайта ТГУ, парсинг и загрузка в БД"
+          python -m backend.parser --data-dir /app/data --force-download && python -m backend.loader
+        elif [ "$${FORCE_REPARSE:-0}" != "1" ] && [ "$${ready}" = "1" ]; then
+          echo "data-init: найдены готовые файлы в /app/data/processed, загружаем в БД без парсинга"
           python -m backend.loader
         else
+          echo "data-init: запуск парсера и загрузка данных в БД (FORCE_REPARSE=$${FORCE_REPARSE:-0}, ready=$${ready})"
           python -m backend.parser --data-dir /app/data && python -m backend.loader
         fi
     depends_on:

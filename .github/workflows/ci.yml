@@ -62,6 +62,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
 
   docker:
@@ -212,6 +213,8 @@ jobs:
           exit 1
       - name: Check frontend root
         run: curl -fsS http://127.0.0.1:8080/ | grep -qi '<div id="root"'
+      - name: Check SPA fallback
+        run: curl -fsS http://127.0.0.1:8080/schedule | grep -qi '<div id="root"'
       - name: Check health
         run: curl -fsS http://127.0.0.1:8080/health | grep -q '"ok"'
       - name: Check groups
