@@ -1,4 +1,4 @@
-export type Tab = "schedule" | "search" | "rooms" | "calendar" | "qa" | "settings";
+export type Tab = "schedule" | "search" | "rooms" | "calendar" | "settings";
 
 export type ScheduleMode = "day" | "week" | "group";
 
@@ -46,7 +46,6 @@ const VALID_TABS = new Set<string>([
   "search",
   "rooms",
   "calendar",
-  "qa",
   "settings",
 ]);
 
@@ -152,19 +151,6 @@ export function dayHeading(
   todayIsoDate: string
 ): string {
   const prefix = day.date === todayIsoDate ? "Сегодня" : day.day_of_week;
-
-  return prefix + ", " + shortDate(day.date);
-}
-
-export function nextDayHeading(
-  day: Readonly<{date: string; day_of_week: string}>,
-  selectedDate: string,
-  todayIsoDate: string
-): string {
-  const isLiteralTomorrow =
-    selectedDate === todayIsoDate && day.date === addDaysIso(todayIsoDate, 1);
-
-  const prefix = isLiteralTomorrow ? "Завтра" : day.day_of_week;
 
   return prefix + ", " + shortDate(day.date);
 }

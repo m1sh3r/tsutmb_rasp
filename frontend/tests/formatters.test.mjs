@@ -10,7 +10,6 @@ import {
   dayHeading,
   emptyDayTitle,
   groupLessonsBySlot,
-  nextDayHeading,
   parityShortLabel,
   parseTabFromHash,
   parseUrlState,
@@ -25,8 +24,8 @@ import {
 } from "../src/formatters.ts";
 
 void test("parseTabFromHash accepts valid tabs and defaults to schedule", () => {
-  assert.equal(parseTabFromHash("#qa"), "qa");
   assert.equal(parseTabFromHash("#calendar"), "calendar");
+  assert.equal(parseTabFromHash("#rooms"), "rooms");
   assert.equal(parseTabFromHash("#unknown"), "schedule");
   assert.equal(parseTabFromHash(""), "schedule");
 });
@@ -79,7 +78,7 @@ void test("weekDatesFor returns Monday through Saturday for midweek and Sunday",
   assert.equal(range.includes("21") && range.includes("26"), true);
 });
 
-void test("dayHeading and nextDayHeading use honest labels for non-today dates", () => {
+void test("dayHeading uses honest labels for today and non-today dates", () => {
   assert.match(
     dayHeading({date: "2026-12-23", day_of_week: "Среда"}, "2026-12-23"),
     /^Сегодня, 23/
@@ -87,22 +86,6 @@ void test("dayHeading and nextDayHeading use honest labels for non-today dates",
   assert.match(
     dayHeading({date: "2026-12-08", day_of_week: "Вторник"}, "2026-12-23"),
     /^Вторник, 8/
-  );
-  assert.match(
-    nextDayHeading(
-      {date: "2026-12-24", day_of_week: "Четверг"},
-      "2026-12-23",
-      "2026-12-23"
-    ),
-    /^Завтра, 24/
-  );
-  assert.match(
-    nextDayHeading(
-      {date: "2026-12-14", day_of_week: "Понедельник"},
-      "2026-12-12",
-      "2026-12-12"
-    ),
-    /^Понедельник, 14/
   );
 });
 

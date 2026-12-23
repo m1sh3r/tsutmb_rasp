@@ -171,49 +171,10 @@ interface CalendarDay {
   weekday_index: number;
 }
 
-interface Deferred {
-  day_of_week: string | null;
-  details: string | null;
-  faculty: string;
-  group_code: string;
-  page_number: number;
-  pair_number_raw: string | null;
-  raw_room: string | null;
-  raw_text: string;
-  reason: string;
-  row_index: number;
-  source_url: string;
-}
-
-interface Rejected {
-  faculty: string;
-  file_id: string;
-  group_code: string;
-  reason: string;
-  source_url: string;
-  status: string;
-}
-
-interface QA {
-  deferred_by_reason: Record<string, number>;
-  deferred_cells: Deferred[];
-  deferred_cells_count: number;
-  rejected_files: Rejected[];
-  rejected_files_count: number;
-}
-
 const MAX_DATE = "2026-12-31",
   MIN_DATE = "2026-11-01";
 
 const weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
-
-const reasons: Record<string, string> = {
-  pair_number_out_of_range: "Номер пары вне диапазона",
-  slash_in_subject: "Слэш внутри названия предмета",
-  two_fractions: "Две дроби в ячейке",
-  unknown_pair_number: "Не удалось определить номер пары",
-  unreadable_text: "Нечитаемый текст",
-};
 
 function todayIso() {
   return new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Moscow"}).format(new Date());
@@ -226,7 +187,6 @@ const icons = {
   calc: "M5 3h14v18H5zM8 7h8M8 12h1M12 12h.01M16 12h.01M8 16h1M12 16h.01M16 16h.01",
   calendar: "M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2",
   cap: "M2 9l10-5 10 5-10 5zM6 11.500V17c3 3 9 3 12 0v-5.500M22 9v6",
-  chart: "M4 20V13h3v7zM10.500 20V5h3v15zM17 20V9h3v11z",
   door: "M6 3h12v18H6zM14 12h.01",
   gear: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M10 3h4l.5 2.500 2 1 2.300-1 2 3.500-2 1.800v2.400l2 1.800-2 3.500-2.300-1-2 1-.5 2.500h-4l-.5-2.500-2-1-2.300 1-2-3.500 2-1.800v-2.400l-2-1.800 2-3.500 2.300 1 2-1z",
   info: "M12 11v6M12 7h.01",
@@ -336,8 +296,6 @@ function App() {
   const [roomCode, setRoomCode] = useState("");
 
   const [roomData, setRoomData] = useState<RoomResponse & {date: string}>();
-
-  const [qa, setQa] = useState<QA>();
 
   const [dateOpen, setDateOpen] = useState(false);
 
@@ -497,36 +455,6 @@ function App() {
       isAlive = false;
     };
   }, [tab, group, date, mode]);
-
-  useEffect(() => {
-    if (tab !== "qa") return;
-
-    let isAlive = true;
-
-    setLoading(true);
-    setError("");
-
-    async function loadQa() {
-      try {
-        const result = await request<QA>("/qa/report");
-
-        if (isAlive) setQa(result);
-      } catch (error_) {
-        if (isAlive)
-          setError(
-            error_ instanceof Error ? error_.message : "Не удалось загрузить отчёт"
-          );
-      } finally {
-        if (isAlive) setLoading(false);
-      }
-    }
-
-    void loadQa();
-
-    return () => {
-      isAlive = false;
-    };
-  }, [tab]);
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1572,149 +1500,6 @@ function App() {
                   <div className="calendar-room-results">{roomList()}</div>
                 )}
               </section>
-            </>
-          )}
-          {tab === "qa" && (
-            <>
-              <div className="intro">
-                <div>
-                  <span className="eyebrow">СЛУЖЕБНАЯ ИНФОРМАЦИЯ</span>
-                  <h1>Отчёт качества данных</h1>
-                  <p>Отложенные ячейки и файлы, которые не удалось обработать.</p>
-                </div>
-              </div>
-              {loading && <div className="loading">Загружаем отчёт…</div>}
-              {qa && (
-                <>
-                  <div className="qa-stats">
-                    <div>
-                      <Icon name="info" />
-                      <span>Отложенные ячейки</span>
-                      <b>{qa.deferred_cells_count}</b>
-                      <small>Требуют проверки</small>
-                    </div>
-                    <div>
-                      <Icon name="book" />
-                      <span>Файлы не взяты</span>
-                      <b>{qa.rejected_files_count}</b>
-                      <small>Не включены в расписание</small>
-                    </div>
-                    <div>
-                      <Icon name="chart" />
-                      <span>Причин откладывания</span>
-                      <b>{Object.keys(qa.deferred_by_reason).length}</b>
-                      <small>Категории QA</small>
-                    </div>
-                  </div>
-                  <section className="panel results">
-                    <div className="section-head">
-                      <div>
-                        <span className="eyebrow">СТАТИСТИКА</span>
-                        <h2>Причины откладывания</h2>
-                      </div>
-                    </div>
-                    {Object.entries(qa.deferred_by_reason)
-                      .toSorted((a, b) => b[1] - a[1])
-                      .map(([reason, count]) => (
-                        <div
-                          key={reason}
-                          className="reason"
-                        >
-                          <span>{reasons[reason] ?? reason}</span>
-                          <b>{count}</b>
-                          <i>
-                            <em
-                              style={{
-                                width:
-                                  (qa.deferred_cells_count
-                                    ? (count / qa.deferred_cells_count) * 100
-                                    : 0) + "%",
-                              }}
-                            />
-                          </i>
-                        </div>
-                      ))}
-                  </section>
-                  <section className="panel results">
-                    <div className="section-head">
-                      <div>
-                        <span className="eyebrow">ДЛЯ ПРОВЕРКИ</span>
-                        <h2>Отложенные ячейки</h2>
-                      </div>
-                      <small>{qa.deferred_cells.length} записей</small>
-                    </div>
-                    {qa.deferred_cells.length > 0 ? (
-                      qa.deferred_cells.map((cell, index) => (
-                        <details
-                          key={
-                            cell.group_code +
-                            "-" +
-                            cell.page_number +
-                            "-" +
-                            cell.row_index +
-                            "-" +
-                            index
-                          }
-                          className="qa-item"
-                        >
-                          <summary>
-                            <b>{cell.group_code}</b>
-                            <span>
-                              {cell.day_of_week ?? "День не определён"} ·{" "}
-                              {cell.pair_number_raw ?? "Пара не определена"}
-                            </span>
-                            <small>{reasons[cell.reason] ?? cell.reason}</small>
-                          </summary>
-                          <p>Факультет: {cell.faculty}</p>
-                          <p>Страница PDF: {cell.page_number}</p>
-                          <p>Исходный текст: {cell.raw_text || "Нет текста"}</p>
-                          {cell.details && <p>Комментарий: {cell.details}</p>}
-                          <a
-                            href={cell.source_url}
-                            rel="noreferrer"
-                            target="_blank"
-                          >
-                            Открыть исходный файл
-                          </a>
-                        </details>
-                      ))
-                    ) : (
-                      <p>Отложенных ячеек нет.</p>
-                    )}
-                  </section>
-                  <section className="panel results">
-                    <div className="section-head">
-                      <div>
-                        <span className="eyebrow">ИСТОЧНИКИ</span>
-                        <h2>Файлы не взяты</h2>
-                      </div>
-                      <small>{qa.rejected_files.length} файлов</small>
-                    </div>
-                    {qa.rejected_files.length > 0 ? (
-                      qa.rejected_files.map((file) => (
-                        <div
-                          key={file.file_id}
-                          className="rejected"
-                        >
-                          <b>{file.group_code}</b>
-                          <span>
-                            {file.faculty} · {file.reason}
-                          </span>
-                          <a
-                            href={file.source_url}
-                            rel="noreferrer"
-                            target="_blank"
-                          >
-                            Источник
-                          </a>
-                        </div>
-                      ))
-                    ) : (
-                      <p>Все обнаруженные файлы обработаны.</p>
-                    )}
-                  </section>
-                </>
-              )}
             </>
           )}
           {tab === "settings" && (
