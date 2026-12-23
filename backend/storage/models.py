@@ -85,6 +85,8 @@ class Lesson(Base):
 
     __table_args__ = (
         Index("ix_lessons_group_weekday_parity", "group_code", "weekday_index", "week_parity"),
+        Index("ix_lessons_group_date", "group_code", "lesson_date"),
+        Index("ix_lessons_date", "lesson_date"),
         Index("ix_lessons_subject", "subject"),
         Index("ix_lessons_teacher", "teacher"),
         Index("ix_lessons_room_norm", "room_normalized_code"),

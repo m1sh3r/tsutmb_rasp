@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.app.schemas import RoomOccupancyOut
+from backend.app.services.parity import today_in_tz
 from backend.app.services.room_occupancy import room_occupancy as build_occupancy
 from backend.storage.db import get_session
 
@@ -17,7 +18,7 @@ def room_occupancy(
     session: Session = Depends(get_session),
 ) -> RoomOccupancyOut:
     if date_str is None:
-        target = date.today()
+        target = today_in_tz()
     else:
         try:
             target = date.fromisoformat(date_str)

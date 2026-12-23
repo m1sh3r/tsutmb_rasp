@@ -73,9 +73,9 @@ class GroupCellOut(BaseModel):
     weekday_index: int
     day_of_week: str
     pair_number: int
-    odd: GroupCellHalfOut | None
-    even: GroupCellHalfOut | None
-    both: GroupCellHalfOut | None
+    odd: list[GroupCellHalfOut]
+    even: list[GroupCellHalfOut]
+    both: list[GroupCellHalfOut]
 
 
 class GroupViewOut(BaseModel):
@@ -132,6 +132,7 @@ class CalendarDayOut(BaseModel):
     weekday_index: int
     parity: Literal["odd", "even"] | None
     parity_label: str
+    has_lessons: bool | None = None
 
 
 class DeferredCellOut(BaseModel):

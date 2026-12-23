@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.schemas import RoomMatchOut, RoomOccupancyLessonOut, RoomOccupancyOut
@@ -25,9 +25,22 @@ def room_occupancy(session: Session, code: str, target: date) -> RoomOccupancyOu
     weekday_index = _weekday_index(target)
     if parity is None or weekday_index == 7:
         return RoomOccupancyOut(input=code, normalized=normalized, matches=[])
+    dated_groups = (
+        select(Lesson.group_code)
+        .where(Lesson.lesson_date.is_not(None))
+        .distinct()
+    )
+    date_filter = or_(
+        Lesson.lesson_date == target,
+        and_(
+            Lesson.lesson_date.is_(None),
+            Lesson.group_code.not_in(dated_groups),
+            Lesson.weekday_index == weekday_index,
+            Lesson.week_parity.in_([parity, "both"]),
+        ),
+    )
     room_number_only = normalized.isdigit()
-    stmt = select(Lesson).where(Lesson.weekday_index == weekday_index)
-    stmt = stmt.where(Lesson.week_parity.in_([parity, "both"]))
+    stmt = select(Lesson).where(date_filter)
     if room_number_only:
         stmt = stmt.where(Lesson.room_number == normalized)
     else:

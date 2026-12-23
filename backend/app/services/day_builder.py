@@ -63,10 +63,28 @@ def _lesson_out(lesson: Lesson) -> LessonOut:
     )
 
 
+def _is_appendix_stub(lesson: Lesson) -> bool:
+    return (
+        "*" in lesson.raw_cell_text
+        and lesson.teacher is None
+        and lesson.room_raw_code is None
+        and lesson.subgroup is None
+    )
+
+
+def _drop_expanded_stubs(lessons: list[Lesson]) -> list[Lesson]:
+    expanded_pairs = {lesson.pair_number for lesson in lessons if not _is_appendix_stub(lesson)}
+    return [
+        lesson
+        for lesson in lessons
+        if not (_is_appendix_stub(lesson) and lesson.pair_number in expanded_pairs)
+    ]
+
+
 def _dedupe(lessons: list[Lesson]) -> list[Lesson]:
     seen: set[tuple[int, str, str | None, str | None, str | None, str | None]] = set()
     result: list[Lesson] = []
-    for lesson in lessons:
+    for lesson in _drop_expanded_stubs(lessons):
         key = (
             lesson.pair_number,
             lesson.subject,
@@ -82,19 +100,45 @@ def _dedupe(lessons: list[Lesson]) -> list[Lesson]:
     return result
 
 
-def _lessons_for(session: Session, group_code: str, d: date, parity: str | None) -> list[Lesson]:
+def _has_dated_lessons(session: Session, group_code: str) -> bool:
+    stmt = (
+        select(Lesson.lesson_id)
+        .where(Lesson.group_code == group_code)
+        .where(Lesson.lesson_date.is_not(None))
+        .limit(1)
+    )
+    return session.execute(stmt).first() is not None
+
+
+def _lessons_for(
+    session: Session,
+    group_code: str,
+    d: date,
+    parity: str | None,
+    has_dated: bool | None = None,
+) -> list[Lesson]:
     if parity is None:
         return []
     weekday_index = _weekday_index(d)
     if weekday_index == 7:
         return []
-    stmt = (
-        select(Lesson)
-        .where(Lesson.group_code == group_code)
-        .where(Lesson.weekday_index == weekday_index)
-        .where(Lesson.week_parity.in_([parity, "both"]))
-        .order_by(Lesson.pair_number, Lesson.subgroup)
-    )
+    use_dated = _has_dated_lessons(session, group_code) if has_dated is None else has_dated
+    if use_dated:
+        stmt = (
+            select(Lesson)
+            .where(Lesson.group_code == group_code)
+            .where(Lesson.lesson_date == d)
+            .order_by(Lesson.pair_number, Lesson.subgroup)
+        )
+    else:
+        stmt = (
+            select(Lesson)
+            .where(Lesson.group_code == group_code)
+            .where(Lesson.lesson_date.is_(None))
+            .where(Lesson.weekday_index == weekday_index)
+            .where(Lesson.week_parity.in_([parity, "both"]))
+            .order_by(Lesson.pair_number, Lesson.subgroup)
+        )
     lessons = list(session.execute(stmt).scalars())
     return _dedupe(lessons)
 
@@ -109,9 +153,14 @@ def _same_time_twice(lessons: list[Lesson]) -> bool:
     return False
 
 
-def _day_out(session: Session, group_code: str, d: date) -> DayOut:
+def _day_out(
+    session: Session,
+    group_code: str,
+    d: date,
+    has_dated: bool | None = None,
+) -> DayOut:
     parity = parity_for_date(session, d)
-    lessons = _lessons_for(session, group_code, d, parity)
+    lessons = _lessons_for(session, group_code, d, parity, has_dated=has_dated)
     weekday_index = _weekday_index(d)
     note: str | None = None
     if weekday_index == 7 or not lessons:
@@ -131,11 +180,15 @@ def _day_out(session: Session, group_code: str, d: date) -> DayOut:
 
 def build_day_view(session: Session, group: Group, selected: date) -> DayViewOut:
     parity = parity_for_date(session, selected)
+    has_dated = _has_dated_lessons(session, group.group_code)
     tomorrow = selected + timedelta(days=1)
     if tomorrow.weekday() == 6:
         tomorrow += timedelta(days=1)
     monday = selected - timedelta(days=selected.weekday())
-    week = [_day_out(session, group.group_code, monday + timedelta(days=i)) for i in range(6)]
+    week = [
+        _day_out(session, group.group_code, monday + timedelta(days=i), has_dated=has_dated)
+        for i in range(6)
+    ]
     return DayViewOut(
         group_code=group.group_code,
         faculty=group.faculty,
@@ -143,7 +196,7 @@ def build_day_view(session: Session, group: Group, selected: date) -> DayViewOut
         selected_date=selected.isoformat(),
         parity=parity,
         parity_label=parity_label(parity),
-        today=_day_out(session, group.group_code, selected),
-        tomorrow=_day_out(session, group.group_code, tomorrow),
+        today=_day_out(session, group.group_code, selected, has_dated=has_dated),
+        tomorrow=_day_out(session, group.group_code, tomorrow, has_dated=has_dated),
         week=week,
     )

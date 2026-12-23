@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.schemas import DayViewOut
 from backend.app.services.day_builder import build_day_view
+from backend.app.services.parity import today_in_tz
 from backend.storage.db import get_session
 from backend.storage.models import Group
 
@@ -19,7 +20,7 @@ def day_view(group_code: str, date_str: str | None = None,
     if group is None:
         raise HTTPException(status_code=404, detail="группа не найдена")
     if date_str is None:
-        selected = date.today()
+        selected = today_in_tz()
     else:
         try:
             selected = date.fromisoformat(date_str)

@@ -1,9 +1,11 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.config import get_settings
 from backend.storage.models import WeekInterval
 
 Parity = Literal["odd", "even"]
@@ -13,6 +15,10 @@ PARITY_LABELS: dict[Parity, str] = {
     "even": "чётная неделя",
 }
 UNDEFINED_LABEL = "неделя не определена"
+
+
+def today_in_tz() -> date:
+    return datetime.now(ZoneInfo(get_settings().tz)).date()
 
 
 def find_interval(session: Session, target: date) -> WeekInterval | None:
