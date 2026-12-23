@@ -70,7 +70,7 @@
 - `deferred_cells` — отложенные спорные и нечитаемые ячейки: `id` (PK), `source_file_id`, `source_url`, `faculty`, `group_code`, `page_number`, `row_index`, `day_of_week`, `lesson_date`, `pair_number_raw`, `raw_text`, `raw_room`, `reason`, `details`.
 - `rejected_files` — список «файл не взят»: `file_id` (PK), `faculty`, `group_code`, `source_url`, `local_filename`, `collected_at`, `status`, `reason`, `sha256`.
 
-Индексы: `lessons(group_code, weekday_index, week_parity)`, `lessons(subject)`, `lessons(teacher)`, `lessons(room_normalized_code)`, `lessons(room_number)`.
+Индексы: `lessons(group_code, weekday_index, week_parity)`, `lessons(group_code, lesson_date)`, `lessons(lesson_date)`, `lessons(subject)`, `lessons(teacher)`, `lessons(room_normalized_code)`, `lessons(room_number)`.
 
 ## Контракт API
 
@@ -104,7 +104,11 @@
 
 Экран группы: обе половины ячейки (чётная и нечётная неделя), все подгруппы, ссылка на исходный файл.
 
+Query:
+- `date_str` — опциональная дата `YYYY-MM-DD`; если указана для календарной группы, возвращается сетка двухнедельного периода (нечётная и чётная недели), содержащего эту дату (для дат вне сетки — `cells: []`); для типовых групп без `lesson_date` возвращается общая недельная сетка.
+
 404: группа не найдена.
+422: неверная дата.
 
 200:
 ```json
@@ -117,29 +121,31 @@
       "weekday_index": 1,
       "day_of_week": "Понедельник",
       "pair_number": 1,
-      "odd": {
-        "subject": "Язык эффективной коммуникации",
-        "lesson_type": "Лекции",
-        "teacher": "Доцент, к.н., Косенкова И. А.",
-        "subgroup": null,
-        "room": {
-          "raw_code": "308 - К4",
-          "normalized_code": "308к4",
-          "room_number": "308",
-          "building_number": 4,
-          "building_label": "№ 4",
-          "building_address": "ул. Советская, д.6",
-          "address_status": "found",
-          "building_matched": true
+      "odd": [
+        {
+          "subject": "Язык эффективной коммуникации",
+          "lesson_type": "Лекции",
+          "teacher": "Доцент, к.н., Косенкова И. А.",
+          "subgroup": null,
+          "room": {
+            "raw_code": "308 - К4",
+            "normalized_code": "308к4",
+            "room_number": "308",
+            "building_number": 4,
+            "building_label": "№ 4",
+            "building_address": "ул. Советская, д.6",
+            "address_status": "found",
+            "building_matched": true
+          }
         }
-      },
-      "even": null,
-      "both": null
+      ],
+      "even": [],
+      "both": []
     }
   ]
 } 
 ```
-Поля `odd`, `even`, `both` равны `null`, если в этой половине занятия нет. `both` — занятие каждую неделю. Фильтра по одной подгруппе нет.
+Поля `odd`, `even`, `both` — массивы занятий (пустой массив `[]`, если в этой половине занятий нет); сохраняются все напечатанные подгруппы без перезаписи. `both` — занятия каждую неделю. Фильтра по одной подгруппе нет.
 
 ### GET /groups/{group_code}/day
 
@@ -200,7 +206,8 @@ Query:
 
 Правила:
 - `parity` — `"odd"` / `"even"` / `null`; `parity_label` — `"нечётная неделя"` / `"чётная неделя"` / `"неделя не определена"`.
-- В каждый день попадает только половина ячейки, идущая на неделе этой даты (`odd`/`even` + `both`).
+- Если у группы есть календарные записи с `lesson_date` (расписание по конкретным датам, которое может отличаться в разные недели или не содержать пар в отдельные дни), на дату `d` возвращаются только занятия с точным совпадением `lesson_date == d`.
+- Если у группы все записи без `lesson_date` (типовое недельное расписание), в каждый день попадает только половина ячейки, идущая на неделе этой даты (`odd`/`even` + `both`).
 - `tomorrow` после субботы или воскресенья — понедельник следующей недели со своей чётностью.
 - Воскресенье — `lessons: []`, `note: "пар нет"`, `parity` по интервалу (воскресенье закрывает интервал).
 - Дата вне сетки — `parity: null`, `parity_label: "неделя не определена"`, половину ячейки не выбираем, `lessons: []`.
@@ -276,6 +283,7 @@ Query:
 Правила:
 - при вводе только номера аудитории (`501`) возвращаются совпадения по всем корпусам, где есть этот номер;
 - при полном коде — совпадение по нормализованному коду аудитории и корпуса;
+- для календарных групп учитываются только занятия с `lesson_date == target`, для групп с типовым расписанием без `lesson_date` — занятия по дню недели и чётности выбранной даты;
 - нет совпадений — `matches: []`;
 - воскресенье или дата вне сетки — `matches: []`.
 
@@ -307,9 +315,10 @@ Query:
 
 Query:
 - `from_date` — `YYYY-MM-DD`;
-- `to_date` — `YYYY-MM-DD`.
+- `to_date` — `YYYY-MM-DD`;
+- `group_code` — опциональный код группы; если указан, для каждого дня заполняется `has_lessons` (`true`/`false`), показывающий наличие занятий группы в этот день.
 
-422: неверная дата или `to_date` раньше `from_date`.
+422: неверная дата, `to_date` раньше `from_date` или диапазон длиннее 366 дней.
 
 200:
 ```json
@@ -318,7 +327,8 @@ Query:
     "date": "2026-11-01",
     "weekday_index": 7,
     "parity": "odd",
-    "parity_label": "нечётная неделя"
+    "parity_label": "нечётная неделя",
+    "has_lessons": false
   }
 ]
 ```
