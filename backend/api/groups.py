@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,8 +30,18 @@ def list_groups(session: Session = Depends(get_session)) -> list[GroupListItemOu
 
 
 @router.get("/{group_code:path}", response_model=GroupViewOut)
-def group_view(group_code: str, session: Session = Depends(get_session)) -> GroupViewOut:
+def group_view(
+    group_code: str,
+    date_str: str | None = None,
+    session: Session = Depends(get_session),
+) -> GroupViewOut:
     group = session.get(Group, group_code)
     if group is None:
         raise HTTPException(status_code=404, detail="группа не найдена")
-    return build_group_view(session, group)
+    selected: date | None = None
+    if date_str is not None:
+        try:
+            selected = date.fromisoformat(date_str)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="неверная дата") from exc
+    return build_group_view(session, group, selected=selected)

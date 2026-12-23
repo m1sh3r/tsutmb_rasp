@@ -4,6 +4,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.schemas import SearchItemOut, SearchOut
+from backend.app.services.room_occupancy import normalize_room_code
 from backend.storage.models import Lesson
 
 Field = Literal["subject", "teacher", "room"]
@@ -20,12 +21,14 @@ def search_lessons(session: Session, field: Field, q: str) -> SearchOut:
     elif field == "teacher":
         stmt = stmt.where(Lesson.teacher.ilike(pattern))
     else:
-        stmt = stmt.where(
-            or_(
-                Lesson.room_raw_code.ilike(pattern),
-                Lesson.room_normalized_code.ilike(pattern),
-            )
-        )
+        normalized = normalize_room_code(query)
+        conditions = [
+            Lesson.room_raw_code.ilike(pattern),
+            Lesson.room_normalized_code.ilike(pattern),
+        ]
+        if normalized:
+            conditions.append(Lesson.room_normalized_code.ilike(f"%{normalized}%"))
+        stmt = stmt.where(or_(*conditions))
     stmt = stmt.order_by(Lesson.group_code, Lesson.weekday_index, Lesson.pair_number)
     seen: set[tuple[str, int, int, str, str | None, str | None, str | None]] = set()
     results: list[SearchItemOut] = []

@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,7 @@ def _to_datetime(value: object) -> datetime:
 
 
 BATCH_SIZE = 500
+logger = logging.getLogger(__name__)
 
 
 def _upsert(
@@ -82,6 +84,7 @@ def load_source_files(session: Session, data_dir: Path) -> None:
             }
         )
     _upsert(session, SourceFile, rows, ["file_id"])
+    logger.info("Загружено source_files: %d", len(rows))
 
 
 def load_groups(session: Session, data_dir: Path) -> None:
@@ -101,6 +104,7 @@ def load_groups(session: Session, data_dir: Path) -> None:
             }
         )
     _upsert(session, Group, rows, ["group_code"])
+    logger.info("Загружено groups: %d", len(rows))
 
 
 def load_lessons(session: Session, data_dir: Path) -> None:
@@ -139,6 +143,7 @@ def load_lessons(session: Session, data_dir: Path) -> None:
             }
         )
     _upsert(session, Lesson, rows, ["lesson_id"])
+    logger.info("Загружено lessons: %d", len(rows))
 
 
 def load_week_intervals(session: Session, data_dir: Path) -> None:
@@ -175,6 +180,7 @@ def load_week_intervals(session: Session, data_dir: Path) -> None:
             )
         else:
             session.add(WeekInterval(**row))
+    logger.info("Загружено week_intervals: %d", len(rows))
 
 
 def load_bell_slots(session: Session, data_dir: Path) -> None:
@@ -190,6 +196,7 @@ def load_bell_slots(session: Session, data_dir: Path) -> None:
             }
         )
     _upsert(session, BellSlot, rows, ["pair_number"])
+    logger.info("Загружено bell_slots: %d", len(rows))
 
 
 def load_buildings(session: Session, data_dir: Path) -> None:
@@ -208,6 +215,7 @@ def load_buildings(session: Session, data_dir: Path) -> None:
             }
         )
     _upsert(session, Building, rows, ["building_number"])
+    logger.info("Загружено buildings: %d", len(rows))
 
 
 def load_deferred(session: Session, data_dir: Path) -> None:
@@ -231,6 +239,7 @@ def load_deferred(session: Session, data_dir: Path) -> None:
                 details=item.get("details"),
             )
         )
+    logger.info("Загружено deferred_cells: %d", len(raw["deferred_cells"]))
 
 
 def load_rejected(session: Session, data_dir: Path) -> None:
@@ -250,11 +259,13 @@ def load_rejected(session: Session, data_dir: Path) -> None:
                 sha256=item.get("sha256"),
             )
         )
+    logger.info("Загружено rejected_files: %d", len(raw))
 
 
 def run_loader(data_dir: Path | None = None) -> None:
     settings = get_settings()
     target = data_dir or Path(settings.data_dir) / "processed"
+    logger.info("Начата загрузка данных в БД из %s", target)
     Base.metadata.create_all(engine)
     with SessionLocal() as session:
         load_source_files(session, target)
@@ -266,7 +277,12 @@ def run_loader(data_dir: Path | None = None) -> None:
         load_deferred(session, target)
         load_rejected(session, target)
         session.commit()
+    logger.info("Загрузка данных в БД завершена")
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
     run_loader()

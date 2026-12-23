@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.schemas import DeferredCellOut, QAReportOut, RejectedFileOut
@@ -11,11 +11,9 @@ def build_qa_report(session: Session) -> QAReportOut:
     by_reason: dict[str, int] = {}
     for cell in deferred:
         by_reason[cell.reason] = by_reason.get(cell.reason, 0) + 1
-    deferred_count = session.scalar(select(func.count()).select_from(DeferredCell)) or 0
-    rejected_count = session.scalar(select(func.count()).select_from(RejectedFile)) or 0
     return QAReportOut(
-        rejected_files_count=rejected_count,
-        deferred_cells_count=deferred_count,
+        rejected_files_count=len(rejected),
+        deferred_cells_count=len(deferred),
         deferred_by_reason=by_reason,
         deferred_cells=[
             DeferredCellOut(
