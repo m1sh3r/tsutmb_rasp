@@ -290,6 +290,17 @@ label input {
   max-width: calc(100vw - 32px);
 }
 
+.today-button {
+  margin-top: 10px;
+  border-radius: 14px;
+  background: var(--blue-soft);
+  padding: 10px 14px;
+  width: 100%;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .segmented {
   display: inline-flex;
   border-radius: 22px;

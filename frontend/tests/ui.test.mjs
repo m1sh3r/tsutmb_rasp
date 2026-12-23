@@ -56,6 +56,11 @@ void test("App renders schedule screen with Day/Week/Group switcher and date arr
   assert.equal(html.includes("Следующий день"), true);
   assert.equal(html.includes("Быстрый поиск"), true);
   assert.equal(html.includes("Отчёт QA"), false);
+
+  const weekHtml = renderAppAt("?group=0401%2F3004&date=2026-12-08&mode=week", "#schedule");
+
+  assert.equal(weekHtml.includes("Предыдущая неделя"), true);
+  assert.equal(weekHtml.includes("Следующая неделя"), true);
 });
 
 void test("App renders search, rooms, calendar, and direct #qa tabs", () => {
