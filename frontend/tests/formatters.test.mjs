@@ -21,6 +21,7 @@ import {
   timeLabel,
   weekDatesFor,
   weekParityLabel,
+  weekRangeLabel,
 } from "../src/formatters.ts";
 
 void test("parseTabFromHash accepts valid tabs and defaults to schedule", () => {
@@ -73,6 +74,9 @@ void test("weekDatesFor returns Monday through Saturday for midweek and Sunday",
     "2026-12-18",
     "2026-12-19",
   ]);
+  const range = weekRangeLabel("2026-12-23");
+
+  assert.equal(range.includes("21") && range.includes("26"), true);
 });
 
 void test("dayHeading and nextDayHeading use honest labels for non-today dates", () => {

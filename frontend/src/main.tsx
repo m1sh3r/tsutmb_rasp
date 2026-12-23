@@ -45,6 +45,7 @@ import {
   timeLabel,
   weekDatesFor,
   weekParityLabel,
+  weekRangeLabel,
 } from "./formatters";
 
 import "./styles.css";
@@ -704,6 +705,8 @@ function App() {
   function datePickerPopover() {
     const shown = date;
 
+    const isWeekPicker = mode !== "day";
+
     const month = clampCalendarMonth(shown, viewMonth);
 
     const [year, number] = month.split("-").map(Number);
@@ -728,12 +731,13 @@ function App() {
 
     const position = offset + Number(shown.slice(8)) - 1;
 
-    const selectedWeekSet =
-      mode === "week" ? new Set(weekDatesFor(shown)) : new Set<string>();
+    const selectedWeekSet = isWeekPicker
+      ? new Set(weekDatesFor(shown))
+      : new Set<string>();
 
     return (
       <div
-        aria-label="Выбор даты"
+        aria-label={isWeekPicker ? "Выбор недели" : "Выбор даты"}
         className="panel mini-calendar date-popover"
         role="dialog"
       >
@@ -759,7 +763,7 @@ function App() {
           </button>
         </div>
         <div className="mini-grid">
-          {shown.startsWith(month) && mode !== "week" && (
+          {shown.startsWith(month) && !isWeekPicker && (
             <i
               key="marker"
               aria-hidden="true"
@@ -785,7 +789,7 @@ function App() {
             const isInWeek = selectedWeekSet.has(value);
 
             const dayClassName = [
-              value === shown ? "selected" : "",
+              !isWeekPicker && value === shown ? "selected" : "",
               isInWeek ? "in-week" : "",
               info?.has_lessons ? "has-lessons" : "",
             ]
@@ -799,7 +803,9 @@ function App() {
                 disabled={!value.startsWith(month)}
                 type="button"
                 onClick={() => {
-                  setDate(value);
+                  const picked = isWeekPicker ? weekDatesFor(value)[0] : value;
+
+                  setDate(picked);
                   setViewMonth(undefined);
                   setDateOpen(false);
                 }}
@@ -815,7 +821,9 @@ function App() {
             disabled={!next}
             type="button"
             onClick={() => {
-              setDate(nextDate);
+              const picked = isWeekPicker ? weekDatesFor(nextDate)[0] : nextDate;
+
+              setDate(picked);
               setViewMonth(undefined);
               setDateOpen(false);
             }}
@@ -831,6 +839,19 @@ function App() {
             <Icon name="right" />
           </button>
         )}
+        <button
+          className="today-button"
+          type="button"
+          onClick={() => {
+            const today = todayIso();
+
+            setDate(isWeekPicker ? weekDatesFor(today)[0] : today);
+            setViewMonth(undefined);
+            setDateOpen(false);
+          }}
+        >
+          Сегодня
+        </button>
       </div>
     );
   }
@@ -1002,12 +1023,14 @@ function App() {
                     <div className="date-control">
                       <button
                         aria-label={
-                          mode === "week" ? "Предыдущая неделя" : "Предыдущий день"
+                          mode === "day" ? "Предыдущий день" : "Предыдущая неделя"
                         }
                         className="date-step"
                         type="button"
                         onClick={() => {
-                          setDate(addDaysIso(date, mode === "week" ? -7 : -1));
+                          const shifted = addDaysIso(date, mode === "day" ? -1 : -7);
+
+                          setDate(mode === "day" ? shifted : weekDatesFor(shifted)[0]);
                           setViewMonth(undefined);
                         }}
                       >
@@ -1020,17 +1043,19 @@ function App() {
                         type="button"
                         onClick={() => setDateOpen((previous) => !previous)}
                       >
-                        <span>Дата</span>
-                        <b>{dateLabel(date)}</b>
+                        <span>{mode === "day" ? "Дата" : "Неделя"}</span>
+                        <b>{mode === "day" ? dateLabel(date) : weekRangeLabel(date)}</b>
                       </button>
                       <button
                         aria-label={
-                          mode === "week" ? "Следующая неделя" : "Следующий день"
+                          mode === "day" ? "Следующий день" : "Следующая неделя"
                         }
                         className="date-step"
                         type="button"
                         onClick={() => {
-                          setDate(addDaysIso(date, mode === "week" ? 7 : 1));
+                          const shifted = addDaysIso(date, mode === "day" ? 1 : 7);
+
+                          setDate(mode === "day" ? shifted : weekDatesFor(shifted)[0]);
                           setViewMonth(undefined);
                         }}
                       >
@@ -1043,7 +1068,11 @@ function App() {
                 <div className="segmented">
                   <button
                     className={mode === "day" ? "chosen" : ""}
-                    onClick={() => setMode("day")}
+                    onClick={() => {
+                      if (mode !== "day") setDate(weekDatesFor(date)[0]);
+
+                      setMode("day");
+                    }}
                   >
                     День
                   </button>

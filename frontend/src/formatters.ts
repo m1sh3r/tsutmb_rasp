@@ -141,6 +141,12 @@ export function weekDatesFor(isoDate: string): string[] {
   });
 }
 
+export function weekRangeLabel(isoDate: string): string {
+  const days = weekDatesFor(isoDate);
+
+  return shortDate(days[0]) + " – " + shortDate(days[5]);
+}
+
 export function dayHeading(
   day: Readonly<{date: string; day_of_week: string}>,
   todayIsoDate: string
