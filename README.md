@@ -79,6 +79,9 @@ python -m uvicorn backend.app.main:app --reload
 - `/AGENTS.md` — правила командной работы и границы модулей.
 - `/docs/architecture.md` — архитектурные решения и поток данных.
 - `/docs/acceptance.md` — сценарии защиты и критерии готовности.
+- `/docs/test-plan.md` — план тестирования и тест-кейсы.
+- `/docs/test-results.md` — журнал прогона тестов на живых данных и сверка с PDF.
+- `/docs/pdf-audit-report.md` — детальный отчёт проверки всех 119 исходных PDF без пропусков.
 - `/docs/deploy.md` — запуск, развёртывание на сервере и проверка перед защитой.
 - `/docs/github-workflow.md` — работа с ветками, коммитами и pull request.
 
