@@ -13,6 +13,4 @@ dist/
 coverage/
 .idea/
 .vscode/
-data/raw/*
-!data/raw/.gitkeep
-data/processed/*
+data/
