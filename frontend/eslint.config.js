@@ -83,7 +83,13 @@ const TS_PADDING_RULES = [
 
 export default [
   {
-    ignores: ["**/node_modules/*", "**/dist/*", "**/@typescript-eslint/*"],
+    ignores: [
+      "**/node_modules/*",
+      "**/dist/*",
+      "**/@typescript-eslint/*",
+      "**/playwright-report/*",
+      "**/test-results/*",
+    ],
   },
   {
     files: ["**/*.js"],
